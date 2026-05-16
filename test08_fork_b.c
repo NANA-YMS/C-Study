@@ -1,3 +1,5 @@
+// 系统调用fork()-父子进程共享文件标识符、句柄与状态
+
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>

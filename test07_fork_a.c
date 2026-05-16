@@ -1,3 +1,5 @@
+// 系统调用fork()-进程物理地址独立
+
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,3 +32,5 @@ int main(){
         
     exit(EXIT_FAILURE);
 }
+
+//值得一提的是此处隐性内涵的一个技术名为写时复制COW（Copy-on-Write）
