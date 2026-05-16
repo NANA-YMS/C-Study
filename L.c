@@ -13,7 +13,7 @@ int main() {
     }
     */
     printf("PATH：%s\n",getenv("PATH"));
-    return (EXIT_SUCCESS);
+    return (EXIT_FAILURE);
 }
 
 //unsetenv("BYE");
