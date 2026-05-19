@@ -1,0 +1,32 @@
+port: 7890
+socks-port: 7891
+allow-lan: true
+mode: rule
+log-level: info
+mixed-port: 7893
+
+proxies:
+  - name: "阿里云-SSH代理"
+    type: ssh
+    server: 47.253.48.225
+    port: 43001
+    username: rl0DHOF8CaQLynS51H
+    password: 57vpUsABj6gWtod0Td
+
+  - name: "甲骨文-SOCKS5代理"
+    type: socks5
+    server: 129.146.65.45
+    port: 45018
+    username: oGl6a0b280e81532
+    password: TnPdhgaHQGbe3FVlvQ
+
+proxy-groups:
+  - name: 🚀 节点选择
+    type: select
+    proxies:
+      - 阿里云-SSH代理
+      - 甲骨文-SOCKS5代理
+      - DIRECT
+
+rules:
+  - MATCH, 🚀 节点选择
