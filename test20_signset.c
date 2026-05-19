@@ -19,15 +19,30 @@ static void handler(int sig) // 定义信号处理器 接受int类型的value输
 int main(int argc, char* argv[]) // argc接受传入命令行参数的数量 []定义了argv是一个数组 char*定义argv是一枚指针(该指针指向该数组首位——argv[]数组 从0开始 对应传入的字符串) 且声明该argv[]数组的每位都是指针类型 数组以NULL结尾 每个字符串以\0结束.
 {
     int n,numSecs; // 定义两个整型变量
-    struct sigaction acg;
     
-    sigset_t pendingMask, blockingMask, emptyMask; // 定义三个信号集p b e;
+    //利用可移植性更好的sigaction()替换signal()
+    struct sigaction acg = {0}; // 定义sigaction结构体 acg 并且初始化(清零/空)整块acg结构体内存
+    //memset(&acg, 0, sizeof(struct sigaction)); 不会用 先不用
+    acg.sa_handler = handler; // 为acg地址设置信号处理器
+    sigemptyset(&acg.sa_mask); // 初始化并清空信号集
+    acg.sa_flags = 0; // SA_RESTART标识:使进程在系统调用期间 如果捕获信号被唤醒则进行自动休眠 防止系统调用被信号打断 /// 但是这里的系统调用就是sleep() RA_RESTART会导致反复休眠 进程无法被信号准时唤醒 所以不设标识
+
+    sigset_t pendingMask, blockingMask,emptyMask; // 定义两个信号集p b e;
 
     printf("%s: PID is %ld\n",argv[0],(long)getpid()); // 将argv数组的首位(一般是启动程序的名称) 作为输出前缀 而后将本进程pid转为long格式 作为PID的is输出
 
     //2
+    
     for(n = 1; n < NSIG; n++) //建立for循环 遍历信号列表 将每个对应编号的信号进行注册(下次捕获时置入信号处理器进行处理) 并且不返回任何值
-        (void) signal(n, handler); // void 显式忽略signal的返回值
+    {  
+        if (n == SIGKILL || n == SIGSTOP) // 这两个信号是通常需要被忽略的 原本signal()时捕获这两个会自动失败 但是切换到sigaction()后总之就是可能会有问题 所以忽略这两个信号.
+        {
+            continue;
+        }
+        
+        (void) sigaction(n, &acg, NULL); // void 显式忽略sigaction的返回值
+    }    
+    
     
     //3
     if(argc > 1) // 判断 如果输入的命令行参数数量大于1 则执行 也就是只要不是只单纯启动程序都会执行
@@ -49,9 +64,11 @@ int main(int argc, char* argv[]) // argc接受传入命令行参数的数量 []�
             printf("%s: pending signals are: \n", argv[0]); // 打印 以当前程序名称为前缀
             printSigset(stdout, "\t\t", &pendingMask); //自定义函数 将指定信号集的内容以指定格式(制表位分隔)打印至对应位置(File* 一个指针指向标准输出→stdout 这里我们一般是屏幕)
 
+
             sigemptyset(&emptyMask);    // 初始化并清空信号集e
             if(sigprocmask(SIG_SETMASK,&emptyMask, NULL) == -1) // 以空信号集e写入本进程的信号掩码 并检查函数是否成功执行
                 errExit("sigpromask"); // 报错打印
+
 
     }
 
