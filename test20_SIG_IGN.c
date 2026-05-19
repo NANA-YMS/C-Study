@@ -54,9 +54,9 @@ int main(int argc, char* argv[]){
 
     if (sigismember(&Pmask,SIGINT))
     {
-        printf("SIGINT在pending中\n");
+        printf("\nSIGINT在pending中\n");
     }else{
-        printf("没有 白瞎了");
+        printf("\n没有 白瞎了\n");
         exit(EXIT_FAILURE);
     }
     
