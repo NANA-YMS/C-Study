@@ -64,7 +64,7 @@ int main(int argc, char *argv[]){
         sleep(2); //确保让父进程先执行
         printf("此时父进程是:%ld\n",(long)getppid());
         kill(getppid(),SYSIG1); //向父进程发送信号
-        sigsuspend(&etymask); //原子性临时解除信号堵塞并等待
+        sigsuspend(&etymask); //原子性临时解除信号堵塞并等待 注意: 这个函数是反着来的: 仅堵塞该信号集里的信号———即 "解除 '该信号集所包含的信号' 以外的所有信号的堵塞"
         sleep(3); //确保父进程已退出
         printf("\n三十年河东 三十年河西 你子进程我回来啦!!!\n");
         printf("NOW THE PPID OF TS IS %ld",(long) getppid());
