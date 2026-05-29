@@ -1,20 +1,19 @@
 #define _GNU_SOURCE
 
 #include <string.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>  // 包含 wait()
 #include <fcntl.h>     // 包含 fcntl, O_APPEND 等
 #include <signal.h>    // 包含信号处理相关函数
 #include <errno.h>     // 包含 errno 和 EINTR 宏定义
+#include <stdio.h>
+#include <stdlib.h>
 
 int
 main(int argc, char *argv[])
 {
     int status;
-    pid_t childPid;
     siginfo_t info;
 
     if (argc > 1 && strcmp(argv[1], "--help") == 0)
@@ -35,27 +34,20 @@ main(int argc, char *argv[])
 
     default:            /* Parent: repeatedly wait on child until it
                            either exits or is terminated by a signal */
-        int option WEXITED | WSTOPPED;
-#ifdef WCONTINUED       /* 兼容老版本 Linux 内核的原生宏 */
-        options |= WCONTINUED;
-#endif
         for (;;) {
-            childPid = waitid(P_ALL,0, &info, WSTOPPED
-#ifdef WCONTINUED       /* Not present on older versions of Linux */
-                                                | WCONTINUED
+            if  (
+                waitid(P_ALL,0,&info,WEXITED | WSTOPPED
+#ifdef WCONTINUED
+                                                               | WCONTINUED
 #endif
-                    );
-            if (childPid == -1)
+                ) == -1) //要直接使用返回真值进行判断
                 errExit("waitid");
 
-            /* Print status in hex, and as separate decimal bytes */
+            printf("waitid() returned: PID=%ld; status=%d\n",
+                    (long) info.si_pid, info.si_status);
+            printf("The reason of exit is:%d\n", info.si_code);
 
-            printf("waitid() returned: PID=%ld; status=0x%04x (%d,%d)\n",
-                    (long) childPid,
-                    (unsigned int) status, status >> 8, status & 0xff);
-            printWaitStatus(NULL, status);
-
-            if (WIFEXITED(status) || WIFSIGNALED(status))
+            if (info.si_code == CLD_EXITED || info.si_code == CLD_KILLED || info.si_code == CLD_DUMPED) //如果子进程正常结束或收到信号而终止 则返回真 然后退出循环
                 exit(EXIT_SUCCESS);
         }
     }
