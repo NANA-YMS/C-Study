@@ -29,6 +29,7 @@ void* my_malloc(size_t size) {
         
             return (void*)(current + 1); //指针运算中 +1 代表将地址向前移动该类型所占用的地址 即返回紧随其后的内存空间
         }
+        current = current->next; //发现 malloc 遍历中缺少 current = current->next 会导致死循环
     }
         //申请新数据
         size_t total_size = sizeof(Block) + size; // 元数据 + 用户所需空间的大小
@@ -56,6 +57,7 @@ void my_free(void* ptr){
     {
         return;
     }
+0
 
     //传数据地址 则回退 找回元数据
     Block* block = (Block*)ptr - 1;
