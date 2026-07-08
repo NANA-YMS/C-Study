@@ -1,49 +1,67 @@
-#include "semun.h"              // 包含 semun 联合体的定义
-#include "svshm_xfr.h"          // 包含共享内存传输相关的定义和函数声明
+#include "se:un.h"     /* 定义 semun 联合体，供 semctl 使用 */
+#include "svshm_xfr.h"
+#include "/svshm_xfr"
 
 int
 main(int argc, char *argv[])
 {
-    int semid, shmid, bytes, xfrs; // 声明信号集 ID、共享内存 ID、传输的字节数和传输的次数变量
-    struct shmseg *shmp;            // shmseg 结构体指针变量，用于访问共享内存中的数据
-    union semun dummy;          // 声明 semun 联合体变量，用于 semctl 函数的参数, union和struct的区别在于，union中的所有成员共享同一块内存，而struct中的每个成员都有自己的内存空间。。
+    int semid, shmid, bytes, xfrs;
+    struct shmseg *shmp;
+    union semun dummy;
 
-    // 系统调用semget，创建一个新的信号集或获取一个已存在的信号集的 ID。
+    /* main 函数用途：
+       作为 writer 进程，把标准输入的数据分块写入 System V 共享内存，
+       并使用两个二进制信号量与 reader 进程交替同步访问。
 
-    semid = semget(SEM_KEY, 2, IPC_CREAT | OBJ_PERMS); // semget 参数：SEM_KEY 信号集的键值，2 信号集中的信号数量，IPC_CREAT 如果信号集不存在则创建，OBJ_PERMS 设置权限
+       参数说明：
+       argc：命令行参数个数，本程序未使用。
+       argv：命令行参数数组，本程序未使用。 */
+
+    /* 创建一个包含两个信号量的信号量集，并初始化为让 writer 先访问共享内存。 */
+
+    semid = semget(SEM_KEY, 2, IPC_CREAT | OBJ_PERMS);
     if (semid == -1)
         errExit("semget");
 
-    if (initSemAvailable(semid, WRITE_SEM) == -1) // 自定义函数initSemAvailable ，初始化指定信号集中的某个信号为可用状态,可用状态指的是该信号的值被设置为1，表示可以被进程使用。
+    if (initSemAvailable(semid, WRITE_SEM) == -1)
         errExit("initSemAvailable");
-    if (initSemInUse(semid, READ_SEM) == -1) // 自定义函数initSemInUse，初始化指定信号集中的某个信号为不可用状态,不可用状态指的是该信号的值被设置为0，表示当前不可被进程使用。
+    if (initSemInUse(semid, READ_SEM) == -1)
         errExit("initSemInUse");
 
-    // 系统调用shmget，创建一个新的共享内存段或获取一个已存在的共享内存段的 ID。
+    /* 创建共享内存，并附加到系统自动选择的地址。 */
 
-    shmid = shmget(SHM_KEY, sizeof(struct shmseg), IPC_CREAT | OBJ_PERMS); // shmget 参数：SHM_KEY 共享内存的键值，sizeof(struct shmseg) 共享内存的大小，IPC_CREAT 如果共享内存不存在则创建，OBJ_PERMS 设置权限。
+    shmid = shmget(SHM_KEY, sizeof(struct shmseg), IPC_CREAT | OBJ_PERMS);
     if (shmid == -1)
         errExit("shmget");
 
-    shmp = shmat(shmid, NULL, 0); // 系统调用shmat，用于将共享内存段附加到调用进程的地址空间。它的参数包括共享内存段的 ID（shmid），一个指针（shmaddr）用于指定附加的地址（NULL 表示由系统选择），以及一些标志（shmflg）。
+    shmp = shmat(shmid, NULL, 0);
     if (shmp == (void *) -1)
         errExit("shmat");
 
+    /* 将标准输入中的数据分块传输到共享内存。 */
+
     for (xfrs = 0, bytes = 0; ; xfrs++, bytes += shmp->cnt) {
-        if (reserveSem(semid, WRITE_SEM) == -1)        
+        /* 等待轮到 writer 进行写入。 */
+        if (reserveSem(semid, WRITE_SEM) == -1)
             errExit("reserveSem");
 
         shmp->cnt = read(STDIN_FILENO, shmp->buf, BUF_SIZE);
         if (shmp->cnt == -1)
             errExit("read");
 
-        if (releaseSem(semid, READ_SEM) == -1)         
+        /* 释放读信号量，把控制权交给 reader。 */
+        if (releaseSem(semid, READ_SEM) == -1)
             errExit("releaseSem");
+
+        /* 是否已经到达 EOF？这里在把控制权交给 reader 之后再判断，
+           这样 reader 才能看到 shmp->cnt 里的 0 值。 */
 
         if (shmp->cnt == 0)
             break;
     }
 
+    /* 等待 reader 再次把控制权交还给 writer。
+       这样可以确认 reader 已完成处理，然后删除 IPC 对象。 */
 
     if (reserveSem(semid, WRITE_SEM) == -1)
         errExit("reserveSem");
