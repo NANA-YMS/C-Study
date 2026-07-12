@@ -29,6 +29,7 @@ int main(int argc, char *argv[]) {
         break;
     case 0:
         // 子进程 写入管道
+        
         close(pipefd[0]); // 关闭读端
         // 在这里可以添加子进程的逻辑
         for (long long i = 0; i < overall_bytes; i = i + buffer_size) // 向管道写入数据，每次写一个块大小，直到数据传输完毕。

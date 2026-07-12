@@ -2,24 +2,30 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <sys/ipc.h>
 #include <sys/msg.h>
-#include <sys/types.h>
-#include <time.h>
+#include <sys/ipc.h>
+#include <errno.h>
+
+// 定义消息结构体
+struct msg_buffer {
+    long msg_type; // 消息类型
+    char msg_text[]; // 消息内容
+};
 
 int main(int argc, char *argv[]) {
-    int pipefd[2];  // 管道端口描述符
     pid_t cpid; // 子进程ID
-    long long num_bytes = atoll(argv[1]); // 数据块数
-    long long buffer_size = atoll(argv[2]); // 数据块的大小
-    long long overall_bytes = (long long)num_bytes * buffer_size; // 总数据大小
-    char *buffer = malloc(buffer_size); // 分配一个堆缓冲区来存储数据
+    long long msg_num = atoll(argv[1]); // 消息数
+    long long msg_size = atoll(argv[2]); // 每条消息的大小
+    long long overall_bytes = (long long)msg_size * msg_num; // 总数据大小
+    struct msg_buffer *msg = malloc(sizeof(long) + msg_size); // 分配一个堆缓冲区来存储消息
 
-    if (pipe(pipefd) == -1) { // 创建管道
-        perror("pipe");
+    // 创建消息队列
+    int msgqid = msgget(IPC_PRIVATE, 0660 | IPC_CREAT); // 创建一个新的消息队列，参数IPC_PRIVATE表示创建一个新的唯一的消息队列，0660表示权限为读写，IPC_CREAT表示如果消息队列不存在则创建它。
+    if (msgqid == -1) {
+        perror("msgget error");
         exit(EXIT_FAILURE);
     }
+    printf("消息队列创建成功-ID: %d\n", msgqid); // 输出消息队列ID
     
 
     switch (fork())
@@ -29,8 +35,10 @@ int main(int argc, char *argv[]) {
         exit(EXIT_FAILURE);
         break;
     case 0:
-        // 子进程 写入管道
-        close(pipefd[0]); // 关闭读端
+        // 子进程 写入消息队列
+        msg.msg_type = 1; // 设置消息类型为1
+        msgsnd(msgqid, &msg, buffer_size, 0); // 向消息队列发送数据
+
         // 在这里可以添加子进程的逻辑
         for (long long i = 0; i < overall_bytes; i = i + buffer_size) // 向管道写入数据，每次写一个块大小，直到数据传输完毕。
         {
